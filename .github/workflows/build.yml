@@ -63,7 +63,7 @@ jobs:
         with:
           tag_name: v2.2.${{ github.run_number }}
           name: Yeobo Keyboard v2.2.${{ github.run_number }}
-          body: "Yeobo Keyboard v2.2 portable Windows EXE: fixed all 27 Bangla font downloads (real Bengali+English TTFs saved offline once in %APPDATA%\YeoboKeyboard\fonts_v2), Noto Sans Bengali as default font, clean বাংলা ⇄ English (US) toggle on F12 / Ctrl+Alt+B, Hide to Tray & Start with Windows, HTML-matching 5-row rounded on-screen keyboard."
+          body: "Yeobo Keyboard v2.2 portable Windows EXE - fixed all 27 Bangla font downloads (saved offline once in %APPDATA%), Noto Sans Bengali default font, clean Bangla/English (US) toggle on F12 or Ctrl+Alt+B, Hide to Tray & Start with Windows, HTML-matching 5-row rounded on-screen keyboard."
           files: out/YeoboKeyboard.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
