@@ -1,0 +1,69 @@
+name: Build Yeobo Keyboard EXE
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Auto-extract uploaded ZIP (no manual extract needed)
+        shell: pwsh
+        run: |
+          $root = Get-Location
+          New-Item -ItemType Directory -Force -Path "$root\_yeobo_build" | Out-Null
+          $zips = Get-ChildItem -Path $root -Filter "*.zip" -File
+          if ($zips.Count -gt 0) {
+            Write-Host "Found ZIP: $($zips[0].Name) — extracting automatically..."
+            Expand-Archive -Path $zips[0].FullName -DestinationPath "$root\_yeobo_build" -Force
+          } else {
+            Write-Host "No ZIP found — compiling directly from repository files..."
+            Copy-Item -Path "$root\*" -Destination "$root\_yeobo_build" -Recurse -Force -Exclude ".git","_yeobo_build"
+          }
+
+      - name: Compile ultra-lightweight YeoboKeyboard.exe (.NET Framework 4.8)
+        shell: pwsh
+        run: |
+          $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          if (-not (Test-Path $csc)) {
+            $csc = "C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe"
+          }
+          $srcFiles = Get-ChildItem -Path "_yeobo_build" -Filter "*.cs" -Recurse | ForEach-Object { $_.FullName }
+          if ($srcFiles.Count -eq 0) {
+            throw "No .cs source files found inside ZIP or repository!"
+          }
+          Write-Host "Compiling $($srcFiles.Count) C# files..."
+          New-Item -ItemType Directory -Force -Path "out" | Out-Null
+          & $csc /nologo /target:winexe /optimize+ /platform:anycpu /utf8output /out:"out\YeoboKeyboard.exe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll $srcFiles
+          if ($LASTEXITCODE -ne 0) {
+            throw "Compilation failed with exit code $LASTEXITCODE"
+          }
+          $sizeKB = [Math]::Round((Get-Item "out\YeoboKeyboard.exe").Length / 1KB, 1)
+          Write-Host "SUCCESS! out\YeoboKeyboard.exe size: $sizeKB KB (portable, zero installer bloat!)"
+
+      - name: Upload YeoboKeyboard.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: YeoboKeyboard-Windows-EXE
+          path: out/YeoboKeyboard.exe
+          if-no-files-found: error
+
+      - name: Attach to GitHub Release (optional quick download)
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.2.${{ github.run_number }}
+          name: Yeobo Keyboard v2.2.${{ github.run_number }}
+          body: "Yeobo Keyboard v2.2 portable Windows EXE: fixed all 27 Bangla font downloads (real Bengali+English TTFs saved offline once in %APPDATA%\YeoboKeyboard\fonts_v2), Noto Sans Bengali as default font, clean বাংলা ⇄ English (US) toggle on F12 / Ctrl+Alt+B, Hide to Tray & Start with Windows, HTML-matching 5-row rounded on-screen keyboard."
+          files: out/YeoboKeyboard.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
